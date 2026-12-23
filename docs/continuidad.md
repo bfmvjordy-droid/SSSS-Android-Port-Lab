@@ -43,9 +43,15 @@ sintéticos.
 continuidad versionado. El código de `ssss-asset-validator/` permanece sin
 versionar en el workspace a la espera de autorización expresa.
 
+`[VERIFICADO]` Fase 4 (planificación, sin implementar): se revisó el workspace,
+`ssss-asset-validator` y su documentación, y se diseñó el lector binario CPK de
+solo lectura por rangos. No se abrieron CPK, no se ejecutaron pruebas nuevas y
+no se modificó código. El detalle está en la sección «Planificación Fase 4».
+
 ## Archivos modificados
 
-- `docs/continuidad.md`: creado/actualizado en esta tarea de sincronización.
+- `docs/continuidad.md`: creado en la sincronización previa y actualizado en
+  esta planificación. Es el único archivo incluido en este commit.
 - `ssss-asset-validator/`: proyecto nuevo sin trackear en git, con:
   - `CMakeLists.txt`, `README.md`, `.gitignore`.
   - `docs/RULES.md`, `docs/ARCHITECTURE.md`.
@@ -86,6 +92,109 @@ conserva el contexto de las fases anteriores:
 - `[NO VERIFICADO]` La causa binaria del exceso nominal de cabecera, la
   extracción real de assets y el significado exacto de `Sorted`/`Align` a nivel
   de bytes.
+
+## Planificación Fase 4 — lector binario CPK de solo lectura por rangos
+
+Estado: `[DOCUMENTADO]` planificación completada; implementación pendiente de
+autorización expresa. No se programó el lector, no se abrieron CPK y no se
+descargaron bytes de CPK.
+
+Revisión del estado `[VERIFICADO]`:
+
+- `ssss-asset-validator/` y `diagnostico.txt` siguen sin trackear.
+  `docs/continuidad.md` es el único archivo versionado en esta sincronización.
+- El validador actual implementa CSV/JSON, `AddOffsetCalculator`,
+  `CheckedArithmetic`, `PathIndex`, `OffsetIndex`, `LayoutAnalyzer`,
+  `RuleEngine`, `ValidationReport`, escritores TXT/JSON y CLI
+  `validate-inventory`.
+- `include/ssss/validator/cpk/` contiene solo `README.md`; no existe lector
+  binario, `ByteSource` ni comando `validate-cpk`.
+- `cpk_inventory.js` y `docs/formats/cpk.md` de referencia describen el layout
+  UTF/TOC y el cálculo de `add_offset`; no se verificó el layout contra bytes
+  reales en esta fase.
+- Las 7 pruebas CTest y los resultados reales de Fase 3 documentados arriba no
+  se volvieron a ejecutar en esta planificación.
+
+Propuesta `[DOCUMENTADO]`:
+
+- Fuente de bytes: interfaz `ByteSource` de solo lectura con `size()` y
+  `read_at(offset, size)`, implementaciones `FileByteSource` (búsqueda y
+  lectura por rangos con comprobación de `streamoff` de 64 bits) y
+  `MemoryByteSource` para fixtures. `ByteSource` abstrae cualquier acceso
+  futuro por `pread`/SAF/HTTP Range sin cargar el archivo completo.
+- Lectura acotada: prefijo mínimo de cabecera (`CPK ` + ventana UTF en
+  `0x10`), lectura exacta de la tabla UTF de cabecera y, solo en modo completo,
+  lectura del rango `TocOffset..TocOffset+TocSize` con tope de tamaño
+  configurable. Nunca se lee el rango de contenido completo.
+- Módulos nuevos: `CpkHeaderReader` (firma y cabecera UTF `CpkHeader`),
+  `CpkUtfTableReader` (tabla UTF de solo lectura, offsets/límites/tipos y
+  endianness big-endian documentados), `CpkTocReader` (prefijo `TOC `, UTF en
+  `0x10`, filas `CpkTocInfo`), `CpkInventoryProjector` (normalización de
+  sentinelas y `file_offset = FileOffset + AddOffsetCalculator`),
+  `CpkBinaryComparator` y servicio `CpkValidationService`.
+- Reglas propuestas `BIN-001..006` (severidad Error salvo indicación):
+  - `BIN-001`: firma `CPK `, tamaño mínimo o cabecera UTF ilegible.
+  - `BIN-002`: estructura UTF inválida (offsets, `table_size`, columnas, tipos,
+    almacenamiento, truncado u overflow).
+  - `BIN-003`: `TocOffset`/`TocSize` o firma `TOC `/`@UTF` de la tabla TOC
+    inválidos o fuera de límites.
+  - `BIN-004`: `add_offset` recomputado desde la cabecera binaria no explica
+    `file_offset` de las filas o produce overflow.
+  - `BIN-005`: el inventario TOC binario no coincide con el CSV cargado
+    (cantidad, orden/entradas faltantes o sobrantes, ruta, tamaño o offset).
+  - `BIN-006`: fallo o resumen del muestreo opcional de lectura por rangos
+    (`--sample N`); un fallo de lectura es Error y un muestreo correcto puede
+    ser Info.
+- Comparación sin CPK completo: abrir una copia local autorizada en solo
+  lectura, leer pocos KB para la cabecera, leer el TOC acotado (los resúmenes
+  documentan 256.648 y 127.768 bytes) y contrastar sus filas con el CSV. Para
+  un origen remoto solo se admitiría `HTTP Range` con `206 Partial Content`,
+  `Content-Range` verificado y aborto si el servidor intenta devolver el
+  archivo completo; no hay URL de CPK verificada ni se usó red en esta fase.
+- CLI futura propuesta: `validate-cpk --cpk <archivo> --summary <json>
+  [--csv <inventario.csv>] [--header-only] [--sample N] [--format text|json]
+  [--output <archivo>]`; `--header-only` omite TOC/CSV; sin `--header-only`
+  `--csv` es obligatorio. Se conservarán los códigos de salida `0/1/2/3` y los
+  escritores de informe existentes. No se implementó el comando.
+- Pruebas futuras: `MemoryByteSource` sintético con CPK/UTF/TOC mínimos,
+  ramas de `add_offset`, overflow/truncado/límites, tipos no soportados,
+  comparador CSV-TOC, muestreo y CLI; complementar con una ejecución real
+  autorizada de rangos sin descargar ni extraer los CPK.
+
+Datos y evidencia necesarios `[NO VERIFICADO]`:
+
+- Copia local legítima de `resource.cpk` y `localize.cpk` o un origen con
+  `HTTP Range` autorizado; no se dispone de ruta local verificada.
+- Confirmación byte a byte del layout de cabecera/TOC, semántica exacta de
+  `TocSize`, flags de almacenamiento reales, sentinelas, encriptación/compresión
+  y campos `Align`/`Sorted`; solo podrá resolverse leyendo rangos concretos con
+  autorización.
+- Decisión sobre alcance de muestreo y si se acepta soporte XOR de UTF o se
+  reporta como no soportado.
+
+Riesgos y mitigaciones `[HIPÓTESIS]`/`[DOCUMENTADO]`:
+
+- Offsets/tamaños maliciosos: usar `checked_add_u64`, validar `offset + size <=
+  source_size`, imponer topes de bytes y de filas/columnas, y no asignar según
+  cabeceras sin cotas.
+- Diferencias de formato: UTF tiene casos especiales (flags de columna,
+  sentinelas, tipos); el parser debe rechazar lo desconocido sin adivinar y
+  contrastarse con fixtures y, cuando se autorice, con bytes reales.
+- Riesgo de descargar un CPK completo: el cliente HTTP debe exigir `206` y
+  abortar ante `200`; la implementación local no debe leer content ranges en
+  modo TOC.
+- Portabilidad Android futura: `std::ifstream` con `streamoff` de 64 bits ahora
+  y adaptador `pread`/SAF después; no se introduce una dependencia externa en
+  esta fase.
+
+Decisiones pendientes de autorización específicas de Fase 4:
+
+- Aprobar o corregir la arquitectura, reglas `BIN-001..006`, CLI y criterios de
+  aceptación anteriores.
+- Facilitar una ruta local autorizada de los CPK o autorizar explícitamente un
+  origen `HTTP Range`; sin ello no se puede ejecutar el contraste binario real.
+- Autorizar la implementación del lector y de las pruebas sintéticas, y decidir
+  si `ssss-asset-validator/` se versiona en el mismo cambio o en uno separado.
 
 ## Pruebas realizadas y resultados
 
@@ -162,6 +271,8 @@ Esperar autorización expresa antes de:
 
 ## Decisiones pendientes de autorización
 
+- Aprobar la planificación Fase 4 descrita arriba y facilitar la ruta/origen
+  autorizado de los CPK para el contraste binario.
 - Incorporar el proyecto `ssss-asset-validator/` al control de versiones.
 - Implementar lector binario CPK y verificaciones `BIN-*` propuestas.
 - Ampliar validaciones de cabecera o alineación más allá de los datos
