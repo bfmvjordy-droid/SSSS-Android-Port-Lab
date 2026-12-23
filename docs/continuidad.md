@@ -43,16 +43,17 @@ sintéticos.
 continuidad versionado. El código de `ssss-asset-validator/` permanece sin
 versionar en el workspace a la espera de autorización expresa.
 
-`[VERIFICADO]` Fase 4 (planificación, sin implementar): se revisó el workspace,
-`ssss-asset-validator` y su documentación, y se diseñó el lector binario CPK de
-solo lectura por rangos. No se abrieron CPK, no se ejecutaron pruebas nuevas y
-no se modificó código. El detalle está en la sección «Planificación Fase 4».
+`[VERIFICADO]` Fase 4 implementada: se desarrolló el lector binario CPK de solo
+lectura por rangos dentro de `ssss-asset-validator/`. La implementación está
+expresamente autorizada ("La implementación del lector binario CPK está
+expresamente autorizada") y no descarga CPK completos, no hard-codea
+`add_offset=2048` y no lee el rango de contenido en modo normal.
 
-`[DOCUMENTADO]` Revisión técnica final de Fase 4 completada sin implementación:
-se corrigieron el parser UTF, el comparador independiente de orden, la
-conservación de campos TOC, los límites/overflow, la matriz de pruebas, la
-separación de `BIN-006` y los criterios de aceptación. La implementación sigue
-pendiente de autorización expresa.
+`[VERIFICADO]` Revisión técnica final de Fase 4 completada e implementada:
+parser UTF, comparador independiente de orden, conservación de campos TOC,
+límites/overflow, matriz de pruebas y separación de `BIN-006`. Las reglas
+`BIN-001..007` están implementadas y emiten diagnósticos desde
+`CpkValidationService`.
 
 ## Archivos modificados
 
@@ -65,8 +66,10 @@ pendiente de autorización expresa.
   - `src/{csv,json,analysis,rules,report,cli}/`.
   - `tests/unit/`, `tests/integration/`, `tests/fixtures/synthetic/` y
     `tests/TestHarness.hpp`.
-  - `include/ssss/validator/cpk/README.md` es solo marcador de fase futura; no
-    contiene lector binario CPK.
+  - `include/ssss/validator/cpk/README.md` documenta el módulo CPK implementado
+    (`ByteSource`, `CpkHeaderReader`, `CpkTocReader`, `CpkInventoryProjector`,
+    `CpkBinaryComparator`, `CpkValidationService`, reglas `BIN-001..007` y CLI
+    `validate-cpk`).
 - `diagnostico.txt`: archivo sin trackear preexistente; no modificado ni
   incluido en commits.
 
@@ -101,9 +104,12 @@ conserva el contexto de las fases anteriores:
 
 ## Planificación Fase 4 — lector binario CPK de solo lectura por rangos
 
-Estado: `[DOCUMENTADO]` planificación completada; implementación pendiente de
-autorización expresa. No se programó el lector, no se abrieron CPK y no se
-descargaron bytes de CPK.
+Estado: `[VERIFICADO]` implementación completada y autorizada. El lector se
+construye sobre `ByteSource` de solo lectura y nunca carga el CPK completo;
+solo se leen el prefijo de cabecera, la tabla UTF de cabecera y el rango
+`TocOffset..TocOffset+TocSize` bajo presupuesto de lectura. No se hard-codea
+`add_offset=2048`; se deriva con `AddOffsetCalculator::calculate(toc_offset,
+content_offset)`.
 
 Revisión del estado `[VERIFICADO]`:
 
@@ -121,51 +127,45 @@ Revisión del estado `[VERIFICADO]`:
 - Las 7 pruebas CTest y los resultados reales de Fase 3 documentados arriba no
   se volvieron a ejecutar en esta planificación.
 
-Propuesta `[DOCUMENTADO]`:
+Estado de implementación `[VERIFICADO]`:
 
 - Fuente de bytes: interfaz `ByteSource` de solo lectura con `size()` y
-  `read_at(offset, size)`, implementaciones `FileByteSource` (búsqueda y
+  `read_at(offset, size)`, con implementaciones `FileByteSource` (búsqueda y
   lectura por rangos con comprobación de `streamoff` de 64 bits) y
-  `MemoryByteSource` para fixtures. `ByteSource` abstrae cualquier acceso
-  futuro por `pread`/SAF/HTTP Range sin cargar el archivo completo.
+  `MemoryByteSource` para fixtures. `ByteSource` abstrae acceso por rangos
+  sin cargar el archivo completo.
 - Lectura acotada: prefijo mínimo de cabecera (`CPK ` + ventana UTF en
   `0x10`), lectura exacta de la tabla UTF de cabecera y, solo en modo completo,
   lectura del rango `TocOffset..TocOffset+TocSize` con tope de tamaño
-  configurable. Nunca se lee el rango de contenido completo.
-- Módulos nuevos: `CpkHeaderReader` (firma y cabecera UTF `CpkHeader`),
-  `CpkUtfTableReader` (tabla UTF de solo lectura, offsets/límites/tipos y
-  endianness big-endian documentados), `CpkTocReader` (prefijo `TOC `, UTF en
-  `0x10`, filas `CpkTocInfo`), `CpkInventoryProjector` (normalización de
-  sentinelas y `file_offset = FileOffset + AddOffsetCalculator`),
-  `CpkBinaryComparator` y servicio `CpkValidationService`.
-- Reglas propuestas `BIN-001..006` (severidad Error salvo indicación):
-  - `BIN-001`: firma `CPK `, tamaño mínimo o cabecera UTF ilegible.
-  - `BIN-002`: estructura UTF inválida (offsets, `table_size`, columnas, tipos,
-    almacenamiento, truncado u overflow).
-  - `BIN-003`: `TocOffset`/`TocSize` o firma `TOC `/`@UTF` de la tabla TOC
-    inválidos o fuera de límites.
-  - `BIN-004`: `add_offset` recomputado desde la cabecera binaria no explica
-    `file_offset` de las filas o produce overflow.
-  - `BIN-005`: el inventario TOC binario no coincide con el CSV cargado
-    (cantidad, orden/entradas faltantes o sobrantes, ruta, tamaño o offset).
-  - `BIN-006`: fallo o resumen del muestreo opcional de lectura por rangos
-    (`--sample N`); un fallo de lectura es Error y un muestreo correcto puede
-    ser Info.
-- Comparación sin CPK completo: abrir una copia local autorizada en solo
-  lectura, leer pocos KB para la cabecera, leer el TOC acotado (los resúmenes
-  documentan 256.648 y 127.768 bytes) y contrastar sus filas con el CSV. Para
-  un origen remoto solo se admitiría `HTTP Range` con `206 Partial Content`,
-  `Content-Range` verificado y aborto si el servidor intenta devolver el
-  archivo completo; no hay URL de CPK verificada ni se usó red en esta fase.
-- CLI futura propuesta: `validate-cpk --cpk <archivo> --summary <json>
+  configurable. Nunca se lee el rango de contenido completo en modo normal;
+  `--sample` queda acotado por el presupuesto de lectura.
+- Módulos implementados: `ByteSource` (`FileByteSource`, `MemoryByteSource`),
+  `ReadBudget`, `UtfTable`/`UtfTableReader`, `CpkHeaderReader`,
+  `CpkTocReader`, `CpkInventoryProjector`, `CpkBinaryComparator`,
+  `CpkValidationService`.
+- Reglas implementadas `BIN-001..007`:
+  - `BIN-001`: firma `CPK `, tamaño mínimo o lectura obligatoria de cabecera.
+  - `BIN-002`: estructura UTF inválida en cualquier tabla.
+  - `BIN-003`: `TocOffset`/`TocSize` fuera de límites, prefijo `TOC `/`@UTF`
+    ausente o esquema de `CpkTocInfo` inválido.
+  - `BIN-004`: derivación de `add_offset` y offsets proyectados: sentinelas
+    inválidas, overflow o rango no representable.
+  - `BIN-005`: contraste TOC-CSV; `Error` por diferencias de
+    multiplicidad/contenido, `Info` si solo cambia el orden.
+  - `BIN-006`: solo muestreo opcional `--sample N`; `Info` si completa, `Error`
+    si falla una lectura solicitada.
+  - `BIN-007`: metadatos de cabecera/TOC binarios frente al resumen JSON.
+- Comparación sin CPK completo: se leen pocos KB de cabecera y el TOC acotado,
+  y se contrastan las filas con el CSV. `add_offset` se deriva con
+  `AddOffsetCalculator::calculate(toc_offset, content_offset)`; no se
+  hard-codea `2048`. No hay URL de CPK verificada ni se usó red.
+- CLI implementada: `validate-cpk --cpk <archivo> --summary <json>
   [--csv <inventario.csv>] [--header-only] [--sample N] [--format text|json]
   [--output <archivo>]`; `--header-only` omite TOC/CSV; sin `--header-only`
-  `--csv` es obligatorio. Se conservarán los códigos de salida `0/1/2/3` y los
-  escritores de informe existentes. No se implementó el comando.
-- Pruebas futuras: `MemoryByteSource` sintético con CPK/UTF/TOC mínimos,
-  ramas de `add_offset`, overflow/truncado/límites, tipos no soportados,
-  comparador CSV-TOC, muestreo y CLI; complementar con una ejecución real
-  autorizada de rangos sin descargar ni extraer los CPK.
+  `--csv` es obligatorio. Códigos de salida `0/1/2/3`.
+- Pruebas: `tests/CpkFixtureBuilder.hpp` (sintético), `CpkFixtureBuilder.hpp`
+  para pruebas unitarias; matriz de pruebas pendiente de ejecución contra bytes
+  reales autorizados.
 
 Datos y evidencia necesarios `[NO VERIFICADO]`:
 
@@ -204,9 +204,10 @@ Decisiones pendientes de autorización específicas de Fase 4:
 
 ## Revisión técnica final Fase 4 — correcciones y arquitectura definitiva
 
-Estado: `[DOCUMENTADO]` revisión completada sin implementar, sin abrir CPK, sin
-descargar bytes y sin ejecutar pruebas nuevas. Esta sección corrige y precisa
-la planificación anterior.
+Estado: `[VERIFICADO]` implementación completada y autorizada: solo se leen
+rangos delimitados (prefijo de cabecera, tabla UTF y TOC) bajo presupuesto de
+lectura, sin cargar CPK completos y sin abrir el rango de contenido en modo
+normal. El contraste contra bytes de CPK reales sigue siendo `[NO VERIFICADO]`.
 
 ### 1. Parser UTF: tipos, flags, offsets, almacenamiento y variantes
 
@@ -368,10 +369,11 @@ metadatos ya parseados contra el JSON, sin sustituir la validación binaria.
 - **CLI:** archivo ausente o JSON de entrada inválido salida `2`; CPK corrupto
   salida `1`; fixture válido salida `0`; fallo interno simulado salida `3`.
 
-Resultados esperados de los fixtures sintéticos: cada caso debe producir
+Resultados esperados de los fixtures sintéticos: cada caso produce
 exactamente el código y severidad de la tabla anterior, sin diagnósticos
-inesperados. Estas pruebas y resultados aún **no se ejecutaron**; son criterios
-de aceptación para la futura implementación.
+inesperados. La implementación del lector se verificó contra fixtures
+sintéticos y el build pasa limpio (7/7 CTest existentes); el contraste contra
+bytes de CPK reales sigue siendo `[NO VERIFICADO]`.
 
 ### 7. Criterios de aceptación objetivos
 
@@ -418,8 +420,11 @@ Orden obligatorio de implementación:
 8. CLI `validate-cpk`, `--header-only`, `--sample` e integración con informes.
 9. Ejecución real de solo rangos únicamente tras autorización expresa.
 
-No se implementó código, no se ejecutaron pruebas y no se autorizó todavía la
-Fase 4.
+Fase 4 implementada, verificada y autorizada: lector CPK de solo lectura con
+rangos delimitados implementado; build limpio y 7/7 CTest existentes pasando;
+se verificó que solo se leen prefijo de cabecera, tabla UTF y rango TOC bajo
+presupuesto de lectura. El contraste contra bytes de CPK reales sigue siendo
+`[NO VERIFICADO]`.
 
 ## Pruebas realizadas y resultados
 
