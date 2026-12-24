@@ -1,0 +1,25 @@
+TAREA: Auditoria read-only Fase 4 (lector binario CPK)
+FECHA: 2026-12-24
+
+RESULTADO:
+- Repo en main, sincronizado con origin/main.
+- No hay cambios tracked modificados.
+- ssss-asset-validator/ sigue untracked completo.
+- diagnostico.txt sigue untracked y no se incluyo en la auditoria.
+- Implementacion CPK presente en src/cpk e include/cpk.
+- Reglas BIN-001..BIN-007 definidas en RuleIds.hpp.
+- No existe test CPK especifico en CMakeLists.txt ni en tests/unit o tests/integration.
+- Por eso 7/7 CTest no demuestra cobertura de BIN-001..BIN-007.
+- La documentacion declara Fase 4 implementada/revisada, pero falta evidencia de pruebas CPK.
+- Contraste contra bytes reales de CPK sigue NO VERIFICADO, coherente con restriccion de no descargar CPK completos.
+- No se realizaron correcciones ni cambios de repositorio durante la auditoria.
+
+RECOMENDACION:
+1. Crear tests CPK dedicados para BIN-001..BIN-007.
+2. Registrarlos en CMakeLists.txt.
+3. Versionar ssss-asset-validator/ solo con autorizacion explicita.
+4. Mantener diagnostico.txt fuera de versionado.
+5. Contrastar CPK reales solo con autorizacion y sin descarga completa.
+">
+path">
+respuestas_tareas.txt
