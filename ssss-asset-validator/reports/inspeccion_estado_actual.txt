@@ -75,3 +75,10 @@ Diferencias entre estado local y ultimo commit:
 
 Confirmacion:
 - No se modificaron archivos durante la inspeccion. Solo se creo este archivo de informe para publicacion solicitada.
+
+
+===== TAREA: tests cpk BIN-001..BIN-007 =====
+- Estado: PARCIAL / NO COMPLETADO
+- Cambios: ninguno en test_cpk.cpp (se preservaron tests existentes).
+- Pruebas: CTest 8/8 PASS (baseline, sin cambios).
+- Pendiente: implementar casos validos/invalidos por regla.
