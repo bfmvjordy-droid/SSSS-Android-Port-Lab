@@ -1,0 +1,77 @@
+INSPECCION DE ESTADO ACTUAL - SSSS-Android-Port-Lab
+====================================================
+
+Ruta del repositorio:
+/workspaces/SSSS-Android-Port-Lab
+
+Rama actual:
+main (main...origin/main)
+
+Resultado de "git status --short --branch":
+## main...origin/main
+?? diagnostico.txt
+?? ssss-asset-validator/.gitignore
+?? ssss-asset-validator/CMakeLists.txt
+?? ssss-asset-validator/README.md
+?? ssss-asset-validator/docs/
+?? ssss-asset-validator/include/ssss/validator/analysis/
+?? ssss-asset-validator/include/ssss/validator/cli/
+?? ssss-asset-validator/include/ssss/validator/cpk/ByteSource.hpp
+?? ssss-asset-validator/include/ssss/validator/cpk/CpkBinaryComparator.hpp
+?? ssss-asset-validator/include/ssss/validator/cpk/CpkHeaderReader.hpp
+?? ssss-asset-validator/include/ssss/validator/cpk/CpkInventoryProjector.hpp
+?? ssss-asset-validator/include/ssss/validator/cpk/CpkLimits.hpp
+?? ssss-asset-validator/include/ssss/validator/cpk/CpkTocReader.hpp
+?? ssss-asset-validator/include/ssss/validator/cpk/CpkValidationService.hpp
+?? ssss-asset-validator/include/ssss/validator/cpk/UtfTable.hpp
+?? ssss-asset-validator/include/ssss/validator/csv/
+?? ssss-asset-validator/include/ssss/validator/json/
+?? ssss-asset-validator/include/ssss/validator/model/
+?? ssss-asset-validator/include/ssss/validator/report/
+?? ssss-asset-validator/include/ssss/validator/rules/
+?? ssss-asset-validator/src/
+?? ssss-asset-validator/tests/CpkFixtureBuilder.hpp
+?? ssss-asset-validator/tests/TestHarness.hpp
+?? ssss-asset-validator/tests/fixtures/
+?? ssss-asset-validator/tests/integration/
+?? ssss-asset-validator/tests/unit/
+
+Ultimos 5 commits:
+700ef61 Update cpk_test_report.txt with local test results
+fc0887e Add local CPK test report
+7b07fe8 docs: agregar respuestas de tareas
+d138374 docs: marcar Fase 4 CPK como verificada en continuidad.md y cpk/README
+f94c54d docs: revisar tecnicamente la planificacion de Fase 4
+
+Archivos existentes y su estado en Git:
+- src/cpk/: existe localmente; no tracked en Git.
+- include/cpk/: existe localmente; solo include/ssss/validator/cpk/README.md esta tracked; el resto no tracked.
+- tests/unit/test_cpk.cpp: existe localmente; no tracked.
+- ssss-asset-validator/tests/cpk_test_report.txt: existe y esta tracked.
+- docs/continuidad.md: existe y esta tracked.
+
+Estado de implementacion de reglas BIN:
+- BIN-001 BinaryHeader: implementado en src/cpk/CpkHeaderReader.cpp (fuente demasiado pequena, firma CPK ).
+- BIN-002 BinaryUtf: implementado en src/cpk/CpkHeaderReader.cpp (firma @UTF, tamaño tabla, parse UTF, tabla sin filas).
+- BIN-003 BinaryToc: implementado en src/cpk/CpkTocReader.cpp (parse TOC, esquema/columnas).
+- BIN-004 BinaryOffsets: implementado en src/cpk/CpkInventoryProjector.cpp (TocOffset/ContentOffset faltantes, add_offset, offsets fuera de rango, overflow).
+- BIN-005 BinaryInventoryDiff: implementado en src/cpk/CpkBinaryComparator.cpp (compare_inventory).
+- BIN-006 BinarySample: implementado en src/cpk/CpkValidationService.cpp (validacion de sample).
+- BIN-007 BinaryMetadataDiff: implementado en src/cpk/CpkBinaryComparator.cpp (compare_metadata).
+
+Pruebas CPK registradas en CMake/CTest:
+- ssss-asset-validator/CMakeLists.txt linea 85: ssss_add_test(test_cpk tests/unit/test_cpk.cpp)
+- ssss-asset-validator/CMakeLists.txt linea 76: add_test(NAME ${target} COMMAND ${target})
+- Resultado: test_cpk esta registrado como test CTest.
+
+Pruebas ejecutadas y resultados:
+- No se ejecutaron pruebas durante esta inspeccion.
+
+Diferencias entre estado local y ultimo commit:
+- La rama local main esta alineada con origin/main.
+- No hay cambios en archivos tracked.
+- El contenido local del validador y diagnostico.txt es untracked.
+- No hay commits locales adicionales.
+
+Confirmacion:
+- No se modificaron archivos durante la inspeccion. Solo se creo este archivo de informe para publicacion solicitada.
