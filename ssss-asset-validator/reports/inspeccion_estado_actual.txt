@@ -82,3 +82,11 @@ Confirmacion:
 - Cambios: ninguno en test_cpk.cpp (se preservaron tests existentes).
 - Pruebas: CTest 8/8 PASS (baseline, sin cambios).
 - Pendiente: implementar casos validos/invalidos por regla.
+
+
+===== TAREA: completar pruebas BIN-001..BIN-007 =====
+- Estado: NO COMPLETADO / BLOQUEADO POR ALCANCE
+- Cambios: ninguno adicional en test_cpk.cpp (se preservaron tests existentes).
+- Pruebas: CTest baseline 8/8 PASS.
+- Pendiente: implementacion completa de casos por regla requiere fixtures sinteticos adicionales.
+- Limitacion: no se declaran pruebas nuevas sin implementarlas.
