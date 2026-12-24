@@ -1,0 +1,6 @@
+CPK BIN tests report - local only (no commit/push)
+Date: 2026-12-24
+Build: clean cmake build + ctest
+Result: 8/8 tests passed (test_cpk added)
+Cases: cpk_bin001_too_small, cpk_bin001_bad_signature, cpk_bin002_bad_utf_signature
+Note: Full BIN-001..BIN-007 coverage not yet complete; initial negative cases implemented.
